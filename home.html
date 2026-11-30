@@ -276,6 +276,18 @@ html[data-theme="dark"] #eduChatInput::placeholder {
   </style>
 </head>
 <body class="bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen">
+    <button id="eduChatBtn" title="EduTrack AI">🤖</button>
+<div id="eduChatBox">
+  <div id="eduChatHeader">
+    <span>🤖 EduTrack AI</span>
+    <span onclick="document.getElementById('eduChatBox').style.display='none'" style="cursor:pointer;font-size:20px;">✕</span>
+  </div>
+  <div id="eduChatMessages"></div>
+  <div id="eduChatInputArea">
+    <input id="eduChatInput" type="text" placeholder="Ask me anything..." autocomplete="off" />
+    <button id="eduChatSend">➤</button>
+  </div>
+</div>
 
 <!-- MAIN APP -->
 <div id="mainApp">
@@ -864,7 +876,6 @@ function openStudentMarking() {
 
   renderStudentGrid();
   document.getElementById('studentMarkingModal').classList.remove('hidden');
-}
 
 function renderStudentGrid() {
   const total = getClassRollCount(activeClass.className);
@@ -891,6 +902,7 @@ function toggleRollMark(roll) {
   else if (s === 'P') editingStudentMarks[String(roll)] = 'A';
   else delete editingStudentMarks[String(roll)];
   renderStudentGrid();
+}
 }
 
 function markAllRolls(status) {
@@ -2502,30 +2514,7 @@ window.addEventListener('DOMContentLoaded', function(){
   window.__notices = { getNotices, saveNotices, getSeen, hasSeen, getShown, hasShown, getUnseenCount, updateBadge };
 })();
 </script>
-<!-- ===== EDUTRACK AI CHATBOT ===== -->
 
-<button id="eduChatBtn">🤖</button>
-
-<div id="eduChatBox">
-
-  <div id="eduChatHeader">
-    <span>🤖 EduTrack AI Assistant</span>
-    <button onclick="eduChatToggle()" style="background:none;border:none;color:white;font-size:20px;cursor:pointer;">✕</button>
-  </div>
-
-  <div id="eduChatMessages">
-    <div class="edu-msg edu-bot">
-      Hello! 👋 Welcome to EduTrack AI.<br>
-      Ask me about classes, attendance and reports.
-    </div>
-  </div>
-
-  <div id="eduChatInputArea">
-    <input id="eduChatInput" placeholder="Ask something..." />
-    <button id="eduChatSend">➤</button>
-  </div>
-
-</div>
 <!-- ================= FACULTY CORNER: TEACHER THOUGHTS ================= -->
 <script>
 (function(){
@@ -2704,96 +2693,94 @@ window.addEventListener('DOMContentLoaded', function(){
 })();
 </script>
 <script>
-function eduChatToggle() {
+
+
+(function () {
+  const btn = document.getElementById("eduChatBtn");
   const box = document.getElementById("eduChatBox");
-  box.style.display =
-    box.style.display === "block" ? "none" : "block";
-}
-async function eduChatReply(message) {
-    const user = JSON.parse(
-        localStorage.getItem("edutrack_session") || "null"
-    );
+  const input = document.getElementById("eduChatInput");
+  const send = document.getElementById("eduChatSend");
+  const messages = document.getElementById("eduChatMessages");
 
-    if (!user) {
-        return "Please login first to use EduTrack AI.";
-    }
+  if (!btn || !box || !input || !send || !messages) {
+    console.error("Chatbot elements not found!");
+    return;
+  }
 
-    try {
-        const response = await fetch("/api/chat", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                message: message,
-                userId: user.id,
-                userName: user.name,
-                role: user.role
-            })
-        });
+  // Open and close chatbot
+  window.eduChatToggle = function () {
+    const isHidden = getComputedStyle(box).display === "none";
+    box.style.display = isHidden ? "flex" : "none";
+    if (isHidden) input.focus();
+  };
 
-        const data = await response.json();
+  btn.addEventListener("click", function (e) {
+    e.preventDefault();
+    window.eduChatToggle();
+  });
 
-        if (!response.ok) {
-            throw new Error(data.error || "Chat request failed");
-        }
+  function addMessage(message, type) {
+    const div = document.createElement("div");
+    div.className = "edu-msg " +
+      (type === "user" ? "edu-user" : "edu-bot");
+    div.textContent = message;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+    return div;
+  }
 
-        return data.reply;
+  function getAnswer(question) {
+    const q = question.toLowerCase();
 
-    } catch (error) {
-        console.error("EduTrack AI Error:", error);
-        return "Sorry! AI Assistant is temporarily unavailable.";
-    }
-}
-document.getElementById("eduChatBtn").onclick = eduChatToggle;
+    if (q.includes("hello") || q.includes("hi"))
+      return "Hello! Welcome to EduTrack AI. How can I help you?";
 
-async function eduChatSend() {
+    if (q.includes("attendance"))
+      return "You can mark attendance from your teacher dashboard.";
 
-    const input = document.getElementById("eduChatInput");
-    const message = input.value.trim();
+    if (q.includes("teacher"))
+      return "You can view teacher details from the Teachers section.";
 
-    if (!message) return;
+    if (q.includes("hod"))
+      return "HOD can monitor teacher attendance and department reports.";
 
-    const messages = document.getElementById("eduChatMessages");
+    if (q.includes("dean"))
+      return "Dean can check department attendance and download reports.";
 
-    // User message
-    const userDiv = document.createElement("div");
-    userDiv.className = "edu-msg edu-user";
-    userDiv.textContent = message;
-    messages.appendChild(userDiv);
+    if (q.includes("timetable"))
+      return "You can view your timetable from the teacher dashboard.";
 
-    // Loading message
-    const botDiv = document.createElement("div");
-    botDiv.className = "edu-msg edu-bot";
-    botDiv.textContent = "EduTrack AI is thinking...";
-    messages.appendChild(botDiv);
+    if (q.includes("report"))
+      return "Student reports are available in the Student Report section.";
 
+    if (q.includes("thank"))
+      return "You're welcome! 😊";
+
+    return "I am EduTrack AI. Please ask me about attendance, teachers, HOD, Dean, reports or timetable.";
+  }
+
+  function sendMessage() {
+    const question = input.value.trim();
+    if (!question) return;
+
+    addMessage(question, "user");
     input.value = "";
-    messages.scrollTop = messages.scrollHeight;
 
-    try {
-        // Get AI response
-        const reply = await eduChatReply(message);
-        botDiv.textContent = reply;
+    const answer = getAnswer(question);
+    addMessage(answer, "bot");
+  }
 
-    } catch (error) {
-        console.error(error);
-        botDiv.textContent = "Sorry! Something went wrong. Please try again.";
+  send.addEventListener("click", sendMessage);
+
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      sendMessage();
     }
+  });
 
-    messages.scrollTop = messages.scrollHeight;
-}
-
-
-
-
-
-
-document.getElementById("eduChatSend").onclick = eduChatSend;
-
-document.getElementById("eduChatInput").addEventListener("keydown", function(e) {
-  if (e.key === "Enter") eduChatSend();
-});
+})();
 </script>
+
 </body>
 </html>
