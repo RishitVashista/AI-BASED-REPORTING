@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anshul Teacher Attendance</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:Inter,Arial,sans-serif;background:#f4f7fb;color:#172033}
+.hidden{display:none!important} .login{min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#172554,#2563eb)}
+.card{background:white;border-radius:22px;box-shadow:0 20px 60px #0002;padding:32px;width:min(430px,92vw)}
+h1,h2,h3{margin-top:0} .muted{color:#64748b} input,select,button{font:inherit} input{width:100%;padding:13px 14px;border:1px solid #dbe2ea;border-radius:11px;margin:7px 0 15px}
+button{border:0;border-radius:11px;padding:12px 16px;cursor:pointer;background:#2563eb;color:white;font-weight:700} button.secondary{background:#e8eef8;color:#172033} button.danger{background:#dc2626}
+.logo{width:54px;height:54px;border-radius:16px;background:#2563eb;color:white;display:grid;place-items:center;font-weight:800;font-size:20px;margin-bottom:18px}
+.shell{display:grid;grid-template-columns:250px 1fr;min-height:100vh} aside{background:#0f172a;color:white;padding:24px} aside h2{font-size:20px} nav button{display:block;width:100%;text-align:left;background:transparent;color:#cbd5e1;margin:7px 0} nav button.active,nav button:hover{background:#1e293b;color:white}
+main{padding:28px;max-width:1400px;width:100%;margin:auto} .top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:20px 0} .stat,.panel{background:white;border:1px solid #e7edf4;border-radius:18px;padding:20px;box-shadow:0 5px 18px #1720330a} .stat b{font-size:30px}
+.tablewrap{overflow:auto} table{width:100%;border-collapse:collapse} th,td{padding:12px;text-align:left;border-bottom:1px solid #edf1f5;white-space:nowrap} th{color:#64748b;font-size:13px}
+.badge{display:inline-block;padding:5px 9px;border-radius:999px;background:#e8f1ff;color:#1d4ed8;font-size:12px;font-weight:700}
+.camera{display:grid;grid-template-columns:1.3fr .7fr;gap:18px} video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1020;border-radius:16px} canvas{display:none}
+.notice{padding:12px 14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;color:#9a3412;margin:12px 0}
+.success{padding:12px 14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;color:#047857;margin:12px 0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.student-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid #edf1f5}
+@media(max-width:900px){.shell{grid-template-columns:1fr}aside{position:relative}.camera,.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="login" class="login">
+  <div class="card">
+    <div class="logo">A</div>
+    <h1>Anshul — Teacher Login</h1>
+    <p class="muted">Attendance portal connected to Anshul's teaching timetable.</p>
+    <label>Teacher ID</label>
+    <input id="teacherId" placeholder="e.g. ANSHUL01">
+    <label>Password</label>
+    <input id="password" type="password" placeholder="Enter password">
+    <button style="width:100%" onclick="login()">Sign in</button>
+    <p id="loginMsg" class="muted" style="margin-bottom:0">Demo: use any non-empty Teacher ID and password.</p>
+  </div>
+</div>
+
+<div id="app" class="shell hidden">
+<aside>
+  <h2>Anshul Attendance</h2>
+  <p class="muted" style="color:#94a3b8">Teacher dashboard</p>
+  <nav>
+    <button id="navDash" class="active" onclick="showPage('dashboard')">Dashboard</button>
+    <button id="navAttendance" onclick="showPage('attendance')">Take Attendance</button>
+    <button id="navSelfie" onclick="showPage('selfie')">Class Selfie</button>
+    <button id="navTimetable" onclick="showPage('timetable')">Timetable</button>
+  </nav>
+  <button class="secondary" style="width:100%;margin-top:20px" onclick="logout()">Log out</button>
+</aside>
+
+<main>
+<section id="dashboard">
+  <div class="top"><div><h1>Good evening, Anshul</h1><p class="muted">Your scheduled classes and attendance controls.</p></div><span class="badge" id="todayBadge"></span></div>
+  <div class="grid">
+    <div class="stat"><span class="muted">Today's classes</span><br><b id="todayClasses">0</b></div>
+    <div class="stat"><span class="muted">Last face scan</span><br><b id="faceCount">—</b></div>
+    <div class="stat"><span class="muted">Attendance marked</span><br><b id="markedCount">0</b></div>
+  </div>
+  <div class="panel"><h2>Today's timetable</h2><div id="todayList"></div></div>
+</section>
+
+<section id="attendance" class="hidden">
+  <div class="top"><div><h1>Take Attendance</h1><p class="muted">Select a scheduled class, then mark students present/absent.</p></div></div>
+  <div class="panel">
+    <label>Scheduled class</label>
+    <select id="classSelect" onchange="renderRoster()"></select>
+    <div class="notice">For privacy, this demo does not identify students by face. Use the class selfie only for a face-count/room-presence check and mark attendance from your approved roster.</div>
+    <div id="roster"></div>
+    <div class="actions"><button onclick="saveAttendance()">Save attendance</button><button class="secondary" onclick="clearAttendance()">Clear</button></div>
+    <div id="saveMsg"></div>
+  </div>
+</section>
+
+<section id="selfie" class="hidden">
+  <h1>Class Selfie / Presence Check</h1>
+  <p class="muted">Camera preview plus browser-side face detection. No face identity matching is performed.</p>
+  <div class="camera">
+    <div class="panel">
+      <video id="video" autoplay playsinline muted></video><canvas id="canvas"></canvas>
+      <div class="actions">
+        <button onclick="startCamera()">Start camera</button>
+        <button onclick="scanFaces()">Detect faces</button>
+        <button class="secondary" onclick="captureSelfie()">Capture class selfie</button>
+        <button class="secondary" onclick="stopCamera()">Stop</button>
+      </div>
+      <p id="cameraMsg" class="muted">Camera permission is required.</p>
+    </div>
+    <div class="panel">
+      <h2>Presence result</h2>
+      <div style="font-size:42px;font-weight:800" id="detected">—</div>
+      <p class="muted">faces detected in the latest scan</p>
+      <div id="privacyNote" class="notice">Detection is intended as a rough presence/count signal, not identity verification.</div>
+      <div id="captureBox"></div>
+    </div>
+  </div>
+</section>
+
+<section id="timetable" class="hidden">
+  <h1>Anshul's Timetable</h1>
+  <div class="panel tablewrap"><table><thead><tr><th>Day</th><th>Period</th><th>Time</th><th>Class</th><th>Semester</th><th>Course</th><th>Room</th></tr></thead><tbody id="ttBody"></tbody></table></div>
+</section>
+</main></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.min.js"></script>
+<script>
+const timetable = [{"day": "Mon", "period": "I", "time": "9:15 AM - 10:05 AM", "class": "B.SC IT 3rd", "semester": "3rd", "code": "CA200(b)", "room": "610B"}, {"day": "Mon", "period": "II", "time": "10:05 AM - 10:55 AM", "class": "CSE 3rd (A)", "semester": "3rd", "code": "EC201", "room": "607"}, {"day": "Mon", "period": "III", "time": "10:55 AM - 11:45 AM", "class": "BCA + MCA 5th", "semester": "5th", "code": "CA585(d)", "room": "606"}, {"day": "Tue", "period": "II", "time": "10:05 AM - 10:55 AM", "class": "CSE 3rd (B)", "semester": "3rd", "code": "EC201", "room": "607"}, {"day": "Tue", "period": "III", "time": "10:55 AM - 11:45 AM", "class": "BCA + MCA 5th", "semester": "5th", "code": "CA585(d)", "room": "606"}, {"day": "Wed", "period": "I", "time": "9:15 AM - 10:05 AM", "class": "CSE 3rd (B)", "semester": "3rd", "code": "EC201", "room": "610B"}, {"day": "Wed", "period": "II", "time": "10:05 AM - 10:55 AM", "class": "BCA + MCA 5th", "semester": "5th", "code": "CA585(d)", "room": "606"}, {"day": "Wed", "period": "III", "time": "10:55 AM - 11:45 AM", "class": "CSE 3rd (A)", "semester": "3rd", "code": "EC201", "room": "607"}, {"day": "Thu", "period": "II", "time": "10:05 AM - 10:55 AM", "class": "CSE 3rd (A)", "semester": "3rd", "code": "EC201", "room": "607"}, {"day": "Thu", "period": "III", "time": "10:55 AM - 11:45 AM", "class": "B.SC IT 3rd", "semester": "3rd", "code": "CA200(b)", "room": "604"}, {"day": "Fri", "period": "I", "time": "9:15 AM - 10:05 AM", "class": "CSE 3rd (A)", "semester": "3rd", "code": "EC201", "room": "607"}, {"day": "Fri", "period": "III", "time": "10:55 AM - 11:45 AM", "class": "CSE 3rd (B)", "semester": "3rd", "code": "EC201", "room": "607"}, {"day": "Sat", "period": "II", "time": "10:05 AM - 10:55 AM", "class": "B.SC IT 3rd", "semester": "3rd", "code": "CA200(b)", "room": "606"}, {"day": "Sat", "period": "III", "time": "10:55 AM - 11:45 AM", "class": "CSE 3rd (B)", "semester": "3rd", "code": "EC201", "room": "607"}];
+let model=null, stream=null, lastDetection=0;
+const students=["Student 01","Student 02","Student 03","Student 04","Student 05","Student 06","Student 07","Student 08","Student 09","Student 10"];
+const dayNames=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+function login(){
+  if(!document.getElementById('teacherId').value.trim() || !document.getElementById('password').value.trim()){
+    document.getElementById('loginMsg').textContent="Please enter Teacher ID and password."; return;
+  }
+  document.getElementById('login').classList.add('hidden'); document.getElementById('app').classList.remove('hidden'); init();
+}
+function logout(){stopCamera();document.getElementById('app').classList.add('hidden');document.getElementById('login').classList.remove('hidden')}
+function showPage(id){
+  ["dashboard","attendance","selfie","timetable"].forEach(x=>document.getElementById(x).classList.toggle("hidden",x!==id));
+  ["navDash","navAttendance","navSelfie","navTimetable"].forEach(x=>document.getElementById(x).classList.remove("active"));
+  document.getElementById({"dashboard":"navDash","attendance":"navAttendance","selfie":"navSelfie","timetable":"navTimetable"}[id]).classList.add("active");
+  if(id==="attendance") renderRoster();
+}
+function init(){
+  const d=dayNames[new Date().getDay()]; document.getElementById("todayBadge").textContent=d+" schedule";
+  const today=timetable.filter(x=>x.day===d); document.getElementById("todayClasses").textContent=today.length;
+  document.getElementById("todayList").innerHTML=today.length?today.map(x=>`<div class="student-row"><span><b>${x.time}</b> — ${x.class} <span class="badge">${x.code}</span></span><span>Room ${x.room}</span></div>`).join(""):"<p class='muted'>No scheduled classes today.</p>";
+  document.getElementById("ttBody").innerHTML=timetable.map(x=>`<tr><td>${x.day}</td><td>${x.period}</td><td>${x.time}</td><td>${x.class}</td><td>${x.semester}</td><td>${x.code}</td><td>${x.room}</td></tr>`).join("");
+  const sel=document.getElementById("classSelect"); sel.innerHTML=timetable.map((x,i)=>`<option value="${i}">${x.day} · ${x.time} · ${x.class} · Room ${x.room}</option>`).join("");
+  renderRoster();
+}
+function renderRoster(){
+  const i=document.getElementById("classSelect").value; if(i==="") return;
+  document.getElementById("roster").innerHTML=students.map((s,n)=>`<div class="student-row"><span>${s}</span><label><input type="checkbox" data-student="${n}" style="width:auto;margin:0"> Present</label></div>`).join("");
+}
+function saveAttendance(){
+  const checks=[...document.querySelectorAll('#roster input[type=checkbox]')];
+  const present=checks.filter(x=>x.checked).length;
+  document.getElementById("markedCount").textContent=present;
+  document.getElementById("saveMsg").innerHTML=`<div class="success">Attendance saved for ${present} of ${checks.length} roster entries (demo only).</div>`;
+}
+function clearAttendance(){document.querySelectorAll('#roster input[type=checkbox]').forEach(x=>x.checked=false);document.getElementById("saveMsg").innerHTML=""}
+async function startCamera(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+    document.getElementById("video").srcObject=stream;
+    document.getElementById("cameraMsg").textContent="Camera is active. Click Detect faces.";
+    if(!model){document.getElementById("cameraMsg").textContent="Loading face detector…";model=await blazeface.load();document.getElementById("cameraMsg").textContent="Ready.";}
+  }catch(e){document.getElementById("cameraMsg").textContent="Camera could not start: "+e.message;}
+}
+async function scanFaces(){
+  if(!stream){await startCamera();}
+  if(!model) model=await blazeface.load();
+  const video=document.getElementById("video");
+  if(video.readyState<2){document.getElementById("cameraMsg").textContent="Waiting for camera…";return;}
+  const preds=await model.estimateFaces(video,false);
+  document.getElementById("detected").textContent=preds.length;
+  document.getElementById("faceCount").textContent=preds.length;
+  document.getElementById("cameraMsg").textContent="Last scan: "+new Date().toLocaleTimeString();
+  lastDetection=preds.length;
+}
+function captureSelfie(){
+  const video=document.getElementById("video"), canvas=document.getElementById("canvas");
+  if(!stream || video.readyState<2){document.getElementById("cameraMsg").textContent="Start the camera first.";return;}
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0);
+  const img=canvas.toDataURL("image/jpeg",0.85);
+  document.getElementById("captureBox").innerHTML=`<p class="muted">Captured locally in this page.</p><img src="${img}" style="width:100%;border-radius:12px">`;
+}
+function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+</script>
+</body>
+</html>

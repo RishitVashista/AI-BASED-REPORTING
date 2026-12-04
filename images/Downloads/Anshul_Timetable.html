@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anshul - Timetable</title>
+<style>
+:root {
+  --bg:#f4f7fb; --card:#ffffff; --ink:#172033; --muted:#6b7280;
+  --accent:#315efb; --accent2:#e9efff; --line:#e5e7eb; --shadow:0 12px 30px rgba(20,35,70,.08);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.container{max-width:1100px;margin:auto;padding:28px 18px 50px}
+.hero{background:linear-gradient(135deg,#315efb,#6b7cff);color:white;border-radius:24px;padding:30px;box-shadow:var(--shadow);margin-bottom:22px}
+.kicker{font-size:13px;text-transform:uppercase;letter-spacing:.12em;opacity:.8}
+h1{margin:6px 0 8px;font-size:36px}
+.subtitle{margin:0;opacity:.9}
+.topbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+button{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;background:white;color:var(--ink);box-shadow:0 3px 12px rgba(0,0,0,.08)}
+button.active{background:var(--ink);color:white}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:var(--shadow)}
+.panel h2{margin:0 0 4px}
+.date{color:var(--muted);margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.class-card{border:1px solid var(--line);border-radius:17px;padding:18px;background:#fff}
+.time{font-size:18px;font-weight:800;color:var(--accent)}
+.subject{font-size:20px;font-weight:800;margin:8px 0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:14px}
+.badge{background:#f0f3f8;border-radius:999px;padding:6px 9px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{padding:13px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{background:#f8fafc;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.day-title{font-size:22px;margin:26px 0 8px}
+@media(max-width:650px){h1{font-size:29px}.panel{padding:16px}table{font-size:13px}th,td{padding:10px 6px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <section class="hero">
+    <div class="kicker">Faculty Timetable</div>
+    <h1>Anshul</h1>
+    <p class="subtitle" id="heroDate"></p>
+  </section>
+
+  <div class="topbar">
+    <button id="todayBtn" class="active" onclick="showToday()">Today</button>
+    <button id="weekBtn" onclick="showWeek()">Full Week</button>
+  </div>
+
+  <section class="panel" id="todayView">
+    <h2 id="todayHeading"></h2>
+    <div class="date" id="todayDate"></div>
+    <div class="grid" id="todayClasses"></div>
+  </section>
+
+  <section class="panel" id="weekView" style="display:none">
+    <h2>Full-Week Timetable</h2>
+    <div id="weekContent"></div>
+  </section>
+</div>
+
+<script>
+const schedule = [["Mon", "9:15 AM - 10:05 AM", "B.SC IT 3rd", "3rd", "CA200(b)", "610B"], ["Mon", "10:05 AM - 10:55 AM", "CSE 3rd (A)", "3rd", "EC201", "607"], ["Mon", "10:55 AM - 11:45 AM", "BCA + MCA 5th", "5th", "CA585(d)", "606"], ["Tue", "10:05 AM - 10:55 AM", "CSE 3rd (B)", "3rd", "EC201", "607"], ["Tue", "10:55 AM - 11:45 AM", "BCA + MCA 5th", "5th", "CA585(d)", "606"], ["Wed", "9:15 AM - 10:05 AM", "CSE 3rd (B)", "3rd", "EC201", "610B"], ["Wed", "10:05 AM - 10:55 AM", "BCA + MCA 5th", "5th", "CA585(d)", "606"], ["Wed", "10:55 AM - 11:45 AM", "CSE 3rd (A)", "3rd", "EC201", "607"], ["Thu", "10:05 AM - 10:55 AM", "CSE 3rd (A)", "3rd", "EC201", "607"], ["Thu", "10:55 AM - 11:45 AM", "B.SC IT 3rd", "3rd", "CA200(b)", "604"], ["Fri", "9:15 AM - 10:05 AM", "CSE 3rd (A)", "3rd", "EC201", "607"], ["Fri", "10:55 AM - 11:45 AM", "CSE 3rd (B)", "3rd", "EC201", "607"], ["Sat", "10:05 AM - 10:55 AM", "B.SC IT 3rd", "3rd", "CA200(b)", "606"], ["Sat", "10:55 AM - 11:45 AM", "CSE 3rd (B)", "3rd", "EC201", "607"]];
+
+const dayNames = {
+  Sun:"Sunday", Mon:"Monday", Tue:"Tuesday", Wed:"Wednesday",
+  Thu:"Thursday", Fri:"Friday", Sat:"Saturday"
+};
+
+
+function prettyDate() {
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday:"long", year:"numeric", month:"long", day:"numeric"
+  }).format(new Date());
+}
+document.getElementById("heroDate").textContent = prettyDate();
+
+function showToday() {
+  document.getElementById("todayView").style.display="block";
+  document.getElementById("weekView").style.display="none";
+  document.getElementById("todayBtn").classList.add("active");
+  document.getElementById("weekBtn").classList.remove("active");
+  renderToday();
+}
+function showWeek() {
+  document.getElementById("todayView").style.display="none";
+  document.getElementById("weekView").style.display="block";
+  document.getElementById("todayBtn").classList.remove("active");
+  document.getElementById("weekBtn").classList.add("active");
+  renderWeek();
+}
+function renderToday() {
+  const classes = schedule.filter(x=>x[0]===today);
+  document.getElementById("todayHeading").textContent = dayNames[today] + "'s Classes";
+  document.getElementById("todayDate").textContent = prettyDate();
+  const box = document.getElementById("todayClasses");
+  if (!classes.length) {
+    box.innerHTML='<div class="empty">No classes scheduled for today.</div>';
+    return;
+  }
+  box.innerHTML=classes.map(x=>`
+    <article class="class-card">
+      <div class="time">${x[1]}</div>
+      <div class="subject">${x[2]}</div>
+      <div class="meta">
+        <span class="badge">Course: ${x[4]}</span>
+        <span class="badge">Room: ${x[5]}</span>
+        <span class="badge">Semester: ${x[3]}</span>
+      </div>
+    </article>`).join("");
+}
+function renderWeek() {
+  const order=["Mon","Tue","Wed","Thu","Fri","Sat"];
+  document.getElementById("weekContent").innerHTML=order.map(day=>{
+    const classes=schedule.filter(x=>x[0]===day);
+    return `<div class="day-title">${dayNames[day]}</div>
+      <div style="overflow-x:auto">
+      <table><thead><tr><th>Time</th><th>Subject / Class</th><th>Course Code</th><th>Room</th><th>Semester</th></tr></thead>
+      <tbody>${classes.map(x=>`<tr><td>${x[1]}</td><td>${x[2]}</td><td>${x[4]}</td><td>${x[5]}</td><td>${x[3]}</td></tr>`).join("")}</tbody>
+      </table></div>`;
+  }).join("");
+}
+renderToday();
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shiva's Timetable</title>
+<style>
+  :root {
+    --bg:#f4f7fb; --card:#fff; --text:#172033; --muted:#667085;
+    --primary:#2563eb; --primary-soft:#eaf1ff; --border:#e4e7ec;
+    --today:#eef6ff; --shadow:0 10px 30px rgba(16,24,40,.08);
+  }
+  * {box-sizing:border-box}
+  body {margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap {max-width:1200px;margin:auto;padding:28px 18px 50px}
+  .hero {background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:white;border-radius:22px;padding:28px;box-shadow:var(--shadow)}
+  .hero h1 {margin:0 0 8px;font-size:30px}
+  .hero p {margin:0;opacity:.9}
+  .date {margin-top:18px;font-size:18px;font-weight:600}
+  .stats {display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+  .stat {background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 4px 16px rgba(16,24,40,.04)}
+  .stat b {display:block;font-size:24px;margin-bottom:4px}
+  .stat span {color:var(--muted);font-size:13px}
+  section {background:var(--card);border:1px solid var(--border);border-radius:20px;padding:20px;margin-top:18px;box-shadow:0 4px 16px rgba(16,24,40,.04)}
+  .section-title {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+  h2 {margin:0;font-size:21px}
+  .badge {background:var(--primary-soft);color:var(--primary);padding:7px 11px;border-radius:999px;font-size:12px;font-weight:700}
+  .today-empty {padding:28px;border:1px dashed #cbd5e1;border-radius:14px;text-align:center;color:var(--muted)}
+  .today-card {border:1px solid #cfe0ff;background:var(--today);border-radius:16px;padding:18px;margin-bottom:12px}
+  .today-card:last-child {margin-bottom:0}
+  .today-card .time {font-size:22px;font-weight:800;color:var(--primary)}
+  .details {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:15px}
+  .detail {background:white;border-radius:12px;padding:11px}
+  .detail small {display:block;color:var(--muted);font-size:11px;margin-bottom:4px}
+  .detail strong {font-size:14px}
+  .table-wrap {overflow-x:auto}
+  table {width:100%;border-collapse:collapse;min-width:850px}
+  th,td {padding:13px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top}
+  th {background:#f8fafc;color:#475467;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  tr.today-row {background:#f5f9ff}
+  .day {font-weight:800}
+  .code {font-weight:700;color:var(--primary)}
+  .room {font-weight:700}
+  .subject-missing {color:#98a2b3;font-style:italic}
+  .note {color:var(--muted);font-size:12px;margin-top:12px}
+  .day-grid {display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-top:15px}
+  .day-col {border:1px solid var(--border);border-radius:14px;overflow:hidden;min-width:0}
+  .day-head {padding:11px;background:#f8fafc;font-weight:800;font-size:13px}
+  .day-head.current {background:var(--primary);color:#fff}
+  .class-mini {padding:11px;border-top:1px solid var(--border);font-size:12px}
+  .class-mini .mini-time {font-weight:800;color:var(--primary);margin-bottom:5px}
+  .class-mini .mini-code {font-weight:700}
+  .empty-mini {padding:16px 11px;color:#98a2b3;font-size:12px}
+  @media(max-width:800px) {
+    .stats {grid-template-columns:1fr}
+    .details {grid-template-columns:repeat(2,1fr)}
+    .day-grid {grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>Shiva's Timetable</h1>
+    <p>Faculty schedule — class, course codes and room details</p>
+    <div class="date" id="currentDate"></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="todayCount">0</b><span>Classes today</span></div>
+    <div class="stat"><b id="weekCount">0</b><span>Classes this week</span></div>
+    <div class="stat"><b id="dayName">—</b><span>Current day</span></div>
+  </div>
+
+  <section>
+    <div class="section-title">
+      <h2>Today's Schedule</h2>
+      <span class="badge" id="todayBadge"></span>
+    </div>
+    <div id="todaySchedule"></div>
+  </section>
+
+  <section>
+    <div class="section-title">
+      <h2>Full-Week Timetable</h2>
+      <span class="badge">Monday – Sunday</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Day</th><th>Period</th><th>Time</th><th>Subject</th>
+            <th>Class / Program</th><th>Semester</th><th>Course Code</th><th>Room</th>
+          </tr>
+        </thead>
+        <tbody id="weekTable"></tbody>
+      </table>
+    </div>
+    <div class="note">Subject names were not included in the supplied timetable, so the Subject column is marked accordingly.</div>
+  </section>
+
+  <section>
+    <div class="section-title"><h2>Weekly Overview</h2><span class="badge">Quick view</span></div>
+    <div class="day-grid" id="dayGrid"></div>
+  </section>
+</div>
+
+<script>
+const timetable = [
+  {"day":"Monday","period":"I","time":"9:15 AM - 10:05 AM","class":"MCA 3rd","semester":"3rd","code":"CA583","room":"609"},
+  {"day":"Monday","period":"I","time":"9:15 AM - 10:05 AM","class":"MSC IT 3rd","semester":"3rd","code":"CA583","room":"609"},
+  {"day":"Monday","period":"II","time":"10:05 AM - 10:55 AM","class":"CSE 1st (A)","semester":"1st","code":"CS109","room":"605"},
+  {"day":"Monday","period":"III","time":"10:55 AM - 11:45 AM","class":"B.SC CS 5th","semester":"5th","code":"CA300(A)","room":"611A"},
+  {"day":"Monday","period":"VI","time":"1:25 PM - 2:15 PM","class":"CSE 7th","semester":"7th","code":"CS453(A)","room":"605"},
+
+  {"day":"Tuesday","period":"I","time":"9:15 AM - 10:05 AM","class":"CSE 1st (B)","semester":"1st","code":"CS109","room":"607"},
+  {"day":"Tuesday","period":"III","time":"10:55 AM - 11:45 AM","class":"CSE 1st (B)","semester":"1st","code":"CS109","room":"605"},
+  {"day":"Tuesday","period":"IV","time":"11:45 AM - 12:35 PM","class":"CSE 1st (A)","semester":"1st","code":"CS109","room":"608"},
+  {"day":"Tuesday","period":"VI","time":"1:25 PM - 2:15 PM","class":"MCA 3rd","semester":"3rd","code":"CA583","room":"606"},
+  {"day":"Tuesday","period":"VI","time":"1:25 PM - 2:15 PM","class":"MSC IT 3rd","semester":"3rd","code":"CA583","room":"606"},
+
+  {"day":"Wednesday","period":"I","time":"9:15 AM - 10:05 AM","class":"CSE 7th","semester":"7th","code":"CS453(A)","room":"609"},
+  {"day":"Wednesday","period":"III","time":"10:55 AM - 11:45 AM","class":"CSE 1st (A)","semester":"1st","code":"CS109","room":"605"},
+  {"day":"Wednesday","period":"IV","time":"11:45 AM - 12:35 PM","class":"B.SC CS 5th","semester":"5th","code":"CA300(A)","room":"612B"},
+  {"day":"Wednesday","period":"VI","time":"1:25 PM - 2:15 PM","class":"MCA 3rd","semester":"3rd","code":"CA583","room":"606"},
+  {"day":"Wednesday","period":"VI","time":"1:25 PM - 2:15 PM","class":"MSC IT 3rd","semester":"3rd","code":"CA583","room":"606"},
+  {"day":"Wednesday","period":"VII","time":"2:15 PM - 3:05 PM","class":"CSE 7th","semester":"7th","code":"CS453(A)","room":"605"},
+
+  {"day":"Thursday","period":"I","time":"9:15 AM - 10:05 AM","class":"CSE 7th","semester":"7th","code":"CS453(A)","room":"608"},
+  {"day":"Thursday","period":"III","time":"10:55 AM - 11:45 AM","class":"MCA 3rd","semester":"3rd","code":"CA583","room":"608"},
+  {"day":"Thursday","period":"III","time":"10:55 AM - 11:45 AM","class":"MSC IT 3rd","semester":"3rd","code":"CA583","room":"608"},
+  {"day":"Thursday","period":"IV","time":"11:45 AM - 12:35 PM","class":"CSE 1st (B)","semester":"1st","code":"CS109","room":"607"},
+  {"day":"Thursday","period":"VI","time":"1:25 PM - 2:15 PM","class":"MCA 3rd","semester":"3rd","code":"CA583P","room":"605"},
+  {"day":"Thursday","period":"VI","time":"1:25 PM - 2:15 PM","class":"MSC IT 3rd","semester":"3rd","code":"CA583P","room":"605"},
+
+  {"day":"Friday","period":"II","time":"10:05 AM - 10:55 AM","class":"CSE 1st (B)","semester":"1st","code":"CS109","room":"605"},
+  {"day":"Friday","period":"IV","time":"11:45 AM - 12:35 PM","class":"B.SC CS 5th","semester":"5th","code":"CA300(A)","room":"611A"},
+  {"day":"Friday","period":"VI","time":"1:25 PM - 2:15 PM","class":"MCA 3rd","semester":"3rd","code":"CA583P","room":"605"},
+  {"day":"Friday","period":"VI","time":"1:25 PM - 2:15 PM","class":"MSC IT 3rd","semester":"3rd","code":"CA583P","room":"605"},
+
+  {"day":"Saturday","period":"I","time":"9:15 AM - 10:05 AM","class":"CSE 7th","semester":"7th","code":"CS453(A)","room":"609"},
+  {"day":"Saturday","period":"IV","time":"11:45 AM - 12:35 PM","class":"CSE 1st (A)","semester":"1st","code":"CS109","room":"609"}
+];
+
+const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const now = new Date();
+
+function formatDate(d) {
+  return d.toLocaleDateString("en-IN", {weekday:"long", year:"numeric", month:"long", day:"numeric"});
+}
+
+const currentDay = days[(now.getDay()+6)%7];
+document.getElementById("currentDate").textContent = formatDate(now);
+document.getElementById("dayName").textContent = currentDay;
+
+const today = timetable.filter(x => x.day === currentDay);
+document.getElementById("todayCount").textContent = today.length;
+document.getElementById("weekCount").textContent = timetable.length;
+document.getElementById("todayBadge").textContent = currentDay;
+
+const todayBox = document.getElementById("todaySchedule");
+if (!today.length) {
+  todayBox.innerHTML = `<div class="today-empty"><strong>No classes scheduled today.</strong><br>Enjoy your day!</div>`;
+} else {
+  todayBox.innerHTML = today.map(x => `
+    <div class="today-card">
+      <div class="time">${x.time}</div>
+      <div class="details">
+        <div class="detail"><small>Subject</small><strong class="subject-missing">Not provided</strong></div>
+        <div class="detail"><small>Course Code</small><strong>${x.code}</strong></div>
+        <div class="detail"><small>Class / Program</small><strong>${x.class}</strong></div>
+        <div class="detail"><small>Room</small><strong>${x.room}</strong></div>
+      </div>
+    </div>`).join("");
+}
+
+document.getElementById("weekTable").innerHTML = timetable.map(x => `
+<tr class="${x.day === currentDay ? 'today-row' : ''}">
+  <td class="day">${x.day}</td>
+  <td>${x.period}</td>
+  <td>${x.time}</td>
+  <td class="subject-missing">Not provided</td>
+  <td>${x.class}</td>
+  <td>${x.semester}</td>
+  <td class="code">${x.code}</td>
+  <td class="room">${x.room}</td>
+</tr>`).join("");
+
+document.getElementById("dayGrid").innerHTML = days.map(day => {
+  const items = timetable.filter(x => x.day === day);
+  return `<div class="day-col">
+    <div class="day-head ${day === currentDay ? 'current' : ''}">${day}</div>
+    ${items.length ? items.map(x => `<div class="class-mini">
+      <div class="mini-time">${x.time}</div>
+      <div class="mini-code">${x.code} · Room ${x.room}</div>
+      <div>${x.class}</div>
+    </div>`).join("") : '<div class="empty-mini">No classes</div>'}
+  </div>`;
+}).join("");
+</script>
+</body>
+</html>
