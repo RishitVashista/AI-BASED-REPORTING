@@ -403,7 +403,7 @@ html[data-theme="dark"] #eduChatInput::placeholder { color: #94a3b8; }
     </div>
   </div>
 
-  <!-- DEAN DASHBOARD -->
+  <!-- DEAN DASHBOARD (UPDATED — HOD jaisa) -->
   <div id="deanDashboard" class="hidden">
     <div class="bg-white rounded-2xl shadow-lg p-5 mb-4 flex justify-between items-center flex-wrap gap-3">
       <div>
@@ -411,24 +411,42 @@ html[data-theme="dark"] #eduChatInput::placeholder { color: #94a3b8; }
         <p id="deanNameHeader" class="text-slate-500 text-sm"></p>
       </div>
       <div class="flex gap-2 items-center">
-        <button onclick="downloadDeanReport()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">Download Report</button>
+        <button onclick="downloadDeanReport()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">⬇ Download Report</button>
         <span class="bg-blue-100 text-blue-700 px-3 py-1 rounded-lg text-sm font-semibold" id="deanDate"></span>
       </div>
     </div>
+
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
       <div class="stat-card bg-gradient-to-br from-green-500 to-green-600 text-white rounded-xl p-4 text-center"><div class="text-3xl font-bold" id="deanStatPresent">0</div><div class="text-sm">Fully Marked</div></div>
       <div class="stat-card bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-xl p-4 text-center"><div class="text-3xl font-bold" id="deanStatPartial">0</div><div class="text-sm">Partial</div></div>
       <div class="stat-card bg-gradient-to-br from-red-500 to-pink-500 text-white rounded-xl p-4 text-center"><div class="text-3xl font-bold" id="deanStatAbsent">0</div><div class="text-sm">Not Marked</div></div>
       <div class="stat-card bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-xl p-4 text-center"><div class="text-3xl font-bold" id="deanStatTotal">0</div><div class="text-sm">Total Teachers</div></div>
     </div>
+
+    <div class="grid md:grid-cols-2 gap-4 mb-4">
+      <div class="bg-white rounded-2xl shadow-lg p-5">
+        <h3 class="text-md font-bold text-slate-800 mb-3">🔔 Recent Activity</h3>
+        <div id="deanActivityFeed" class="space-y-2 max-h-[280px] overflow-y-auto pr-1"></div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-lg p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-md font-bold text-slate-800">⚠️ Attention Needed</h3>
+          <span class="text-xs text-red-600 font-semibold" id="deanAlertCount">0 alerts</span>
+        </div>
+        <div id="deanAlertFeed" class="space-y-2 max-h-[280px] overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+
     <div class="bg-white rounded-2xl shadow-lg p-5">
-      <h2 class="text-lg font-bold text-slate-800 mb-4">All Teachers — Today's Status</h2>
-      <div id="deanTeacherList" class="grid md:grid-cols-2 gap-3"></div>
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-bold text-slate-800">👨‍🏫 All Teachers</h2>
+        <span class="text-xs text-slate-500" id="deanTeacherCount">0 teachers</span>
+      </div>
+      <div id="deanTeacherList" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </div>
   </div>
 
 </div>
-
 <!-- SELFIE MODAL -->
 <div id="selfieModal" class="hidden fixed inset-0 modal-bg z-50 flex items-center justify-center p-4 overflow-y-auto">
   <div class="bg-white rounded-2xl p-5 w-full max-w-2xl my-4">
@@ -1016,6 +1034,30 @@ function getTeacherTodayReport(teacherId){
   return null;
 }
 
+// ===== PASSWORD AUTH FOR HOD / DEAN =====
+function promptRoleLogin(role) {
+  const roleLabel = role === 'hod' ? 'HOD' : 'Dean';
+  const roleList = role === 'hod' ? HODS : DEANS;
+  
+  const pwd = prompt('🔐 Enter ' + roleLabel + ' Password:\n\n(Demo password: 123)');
+  if (pwd === null) return; // user cancelled
+  
+  // For simplicity, check against first account of that role
+  const account = roleList[0];
+  if (pwd === account.password) {
+    // Login successful
+    currentUser = { role: role, id: account.id, name: account.name, dept: account.dept || 'CSE' };
+    saveSession(currentUser);
+    document.getElementById('loggedInUser').textContent = 
+      (role === 'hod' ? '👔 ' : '🎯 ') + account.name;
+    document.getElementById('welcomeName').textContent = account.name;
+    openRolePanel(role);
+    showToast('✓ ' + roleLabel + ' login successful — ' + account.name);
+  } else {
+    alert('❌ Wrong password! Try again.\n\nDemo password: 123');
+  }
+}
+
 function loginSuccess(user){
   currentUser = user;
   saveSession(user);
@@ -1047,11 +1089,19 @@ function openRolePanel(role){
     document.getElementById('btn-teachers').classList.add('active');
     showTeacherDashboard();
   } else if (role === 'hod') {
-    if (!currentUser || currentUser.role !== 'hod') { alert('❌ Only HOD can access.'); return; }
+    // ✅ PASSWORD CHECK — agar pehle se HOD login nahi hai
+    if (!currentUser || currentUser.role !== 'hod') {
+      promptRoleLogin('hod');
+      return;
+    }
     document.getElementById('btn-hod').classList.add('active');
     showHodDashboard();
   } else if (role === 'dean') {
-    if (!currentUser || currentUser.role !== 'dean') { alert('❌ Only Dean can access.'); return; }
+    // ✅ PASSWORD CHECK — agar pehle se Dean login nahi hai
+    if (!currentUser || currentUser.role !== 'dean') {
+      promptRoleLogin('dean');
+      return;
+    }
     document.getElementById('btn-dean').classList.add('active');
     showDeanDashboard();
   }
@@ -1131,7 +1181,7 @@ function renderWelcomeData(){
   document.getElementById('heroStatStudents').textContent = totalPresent;
   document.getElementById('heroStatStudentsLabel').textContent = 'of ' + DEPT_TOTAL_STUDENTS + ' present';
   document.getElementById('heroStatStudentsAbsent').textContent = '❌ Absent: ' + totalAbsent;
-  document.getElementById('statsUpdateTime').textContent = 'Updated ' + formatTime(new Date());
+  document.getElementById('statusUpdateTime').textContent = 'Updated ' + formatTime(new Date());
 
   document.getElementById('teacherReportsGrid').innerHTML = TEACHERS.map(t => {
     const rep = getTeacherTodayReport(t.id);
@@ -1730,27 +1780,118 @@ function showDeanDashboard(){
   document.getElementById('deanDate').textContent = formatDate(new Date());
   renderDeanDashboard();
 }
+
+// ===== UPDATED DEAN DASHBOARD — HOD jaisa (activity + alerts + full teacher cards) =====
 function renderDeanDashboard(){
+  const allTeachers = TEACHERS;
   let full = 0, partial = 0, absent = 0;
-  document.getElementById('deanTeacherList').innerHTML = TEACHERS.map(t => {
+  
+  allTeachers.forEach(t => {
     const s = getTeacherStatusToday(t.id);
-    if (s.status === 'full') full++; else if (s.status === 'partial') partial++; else if (s.status === 'absent') absent++;
-    const col = s.status === 'full' ? 'border-green-500 bg-green-50' : s.status === 'absent' ? 'border-red-400 bg-red-50' : s.status === 'partial' ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white';
-    const icon = s.status === 'full' ? '✅' : s.status === 'absent' ? '❌' : s.status === 'partial' ? '⚠️' : '—';
-    let tp = 0, ts = 0;
-    s.classes.forEach(c => {
-      const r = (attendance[today] || {})[t.id + '_' + c.day + '_' + c.start];
-      const str = CLASS_STRENGTH[c.class] || 50;
-      ts += str;
-      if (r) tp += r.presentStudents;
-    });
-    return '<div class="card p-3 rounded-xl border-2 ' + col + '"><div class="flex justify-between items-center"><div><div class="font-bold text-slate-800">' + t.name + '</div><div class="text-xs text-slate-500">' + t.dept + ' • ' + t.subject + '</div><div class="text-xs mt-1 font-semibold text-blue-600">👥 ' + tp + '/' + ts + '</div></div><div class="text-right"><div class="text-lg">' + icon + '</div><div class="text-xs text-slate-600">' + s.done + '/' + s.total + '</div></div></div></div>';
-  }).join('');
+    if (s.status === 'full') full++; 
+    else if (s.status === 'partial') partial++; 
+    else if (s.status === 'absent') absent++;
+  });
+  
   document.getElementById('deanStatPresent').textContent = full;
   document.getElementById('deanStatPartial').textContent = partial;
   document.getElementById('deanStatAbsent').textContent = absent;
-  document.getElementById('deanStatTotal').textContent = TEACHERS.length;
+  document.getElementById('deanStatTotal').textContent = allTeachers.length;
+  document.getElementById('deanTeacherCount').textContent = allTeachers.length + ' teachers';
+
+  // ===== RECENT ACTIVITY =====
+  const acts = [];
+  const tr = attendance[today] || {};
+  Object.keys(tr).forEach(k => {
+    const r = tr[k];
+    if (allTeachers.find(t => t.id === r.teacherId)) {
+      acts.push({ time: r.time, ts: r.timestamp, teacher: r.teacherName, cls: r.className, pr: r.presentStudents, tt: r.totalStudents, photo: r.photo, id: r.id });
+    }
+  });
+  acts.sort((a,b) => new Date(b.ts) - new Date(a.ts));
+  const feed = document.getElementById('deanActivityFeed');
+  if (acts.length === 0) {
+    feed.innerHTML = '<div class="text-center py-6"><div class="text-3xl mb-1">📭</div><div class="text-slate-500 text-xs">No activity yet</div></div>';
+  } else {
+    feed.innerHTML = acts.slice(0, 6).map(a => {
+      return '<div class="activity-item flex items-center gap-2 p-2 bg-slate-50 rounded-lg hover:bg-blue-50 transition cursor-pointer" onclick="openPhoto(\'' + a.id + '\')">' +
+        '<div class="bg-gradient-to-br from-blue-500 to-purple-600 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold text-[10px] flex-shrink-0">' + initials(a.teacher) + '</div>' +
+        '<div class="flex-1 min-w-0"><div class="text-xs font-semibold text-slate-800 truncate">' + a.teacher + ' → <span class="text-blue-600">' + a.cls + '</span></div><div class="text-[10px] text-slate-500">⏰ ' + a.time + ' • 👥 ' + a.pr + '/' + a.tt + '</div></div>' +
+        '<img src="' + a.photo + '" class="w-8 h-8 rounded object-cover border-2 border-green-500 flex-shrink-0"></div>';
+    }).join('');
+  }
+
+  // ===== ALERTS =====
+  const alerts = [];
+  allTeachers.forEach(t => {
+    const s = getTeacherStatusToday(t.id);
+    if (s.status === 'absent') alerts.push({ t, type:'absent', s });
+    else if (s.status === 'partial') alerts.push({ t, type:'partial', s });
+  });
+  document.getElementById('deanAlertCount').textContent = alerts.length + ' alerts';
+  const af = document.getElementById('deanAlertFeed');
+  if (alerts.length === 0) {
+    af.innerHTML = '<div class="text-center py-6"><div class="text-3xl mb-1">🎉</div><div class="text-green-600 font-bold text-xs">All on track!</div></div>';
+  } else {
+    af.innerHTML = alerts.map(a => {
+      const isA = a.type === 'absent';
+      return '<div class="activity-item flex items-center gap-2 p-2 ' + (isA ? 'bg-red-50 border-red-300' : 'bg-amber-50 border-amber-300') + ' border-2 rounded-lg cursor-pointer hover:opacity-90" onclick="showHistory(\'' + a.t.id + '\')">' +
+        '<div class="text-xl flex-shrink-0">' + (isA ? '❌' : '⚠️') + '</div>' +
+        '<div class="flex-1 min-w-0"><div class="text-xs font-bold text-slate-800">' + a.t.name + '</div><div class="text-[10px] text-slate-600">' + (isA ? 'Nothing marked' : a.s.done + '/' + a.s.total + ' marked') + '</div></div>' +
+        '<button class="bg-blue-600 text-white text-[10px] px-2 py-1 rounded font-semibold flex-shrink-0">View</button></div>';
+    }).join('');
+  }
+
+  // ===== TEACHER CARDS (full, HOD jaisa) =====
+  document.getElementById('deanTeacherList').innerHTML = allTeachers.map(t => {
+    const s = getTeacherStatusToday(t.id);
+    const sc = s.status === 'full' ? 'border-green-500 bg-green-50' : 
+               s.status === 'absent' ? 'border-red-400 bg-red-50' : 
+               s.status === 'partial' ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white';
+    const sbMap = {
+      'full':'<span class="bg-green-600 text-white text-[10px] px-2 py-0.5 rounded font-bold">FULL</span>',
+      'partial':'<span class="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded font-bold">PARTIAL</span>',
+      'absent':'<span class="bg-red-600 text-white text-[10px] px-2 py-0.5 rounded font-bold">NOT MARKED</span>',
+      'no-classes':'<span class="bg-slate-400 text-white text-[10px] px-2 py-0.5 rounded font-bold">NO CLASS</span>'
+    };
+    const sb = sbMap[s.status];
+    
+    let days = 0;
+    for (let i = 1; i <= 5; i++) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      if (d.getDay() === 0) continue;
+      const dk = d.toISOString().split('T')[0];
+      const rs = attendance[dk] || {};
+      if (Object.keys(rs).some(k => k.indexOf(t.id + '_') === 0)) days++;
+    }
+    
+    let stu = 0;
+    s.classes.forEach(c => {
+      const r = (attendance[today] || {})[t.id + '_' + c.day + '_' + c.start];
+      if (r) stu += r.presentStudents;
+    });
+    
+    const rep = getTeacherTodayReport(t.id);
+    const thumbHTML = rep
+      ? '<img src="' + rep.photo + '" class="w-12 h-12 rounded-lg object-cover border-2 border-green-500 flex-shrink-0 cursor-pointer" onclick="event.stopPropagation(); openPhoto(\'' + rep.id + '\')">'
+      : '<div class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center font-bold text-lg flex-shrink-0">' + initials(t.name) + '</div>';
+    
+    return '<div class="card teacher-card p-4 rounded-xl border-2 ' + sc + '" onclick="showHistory(\'' + t.id + '\')">' +
+      '<div class="flex items-start gap-3">' + thumbHTML +
+      '<div class="flex-1 min-w-0">' +
+      '<div class="flex items-start justify-between gap-2">' +
+      '<div class="min-w-0"><div class="font-bold text-blue-700 cursor-pointer truncate">' + t.name + '</div><div class="text-xs text-slate-500 truncate">' + t.subject + '</div></div>' +
+      sb + '</div>' +
+      '<div class="grid grid-cols-3 gap-2 mt-3 text-center">' +
+      '<div class="bg-white rounded-lg py-1.5 border border-slate-200"><div class="text-sm font-bold text-blue-700">' + s.done + '/' + s.total + '</div><div class="text-[9px] text-slate-500">Classes</div></div>' +
+      '<div class="bg-white rounded-lg py-1.5 border border-slate-200"><div class="text-sm font-bold text-purple-700">' + stu + '</div><div class="text-[9px] text-slate-500">Students</div></div>' +
+      '<div class="bg-white rounded-lg py-1.5 border border-slate-200"><div class="text-sm font-bold text-green-700">' + days + 'd</div><div class="text-[9px] text-slate-500">History</div></div>' +
+      '</div>' +
+      '<button class="w-full mt-3 bg-blue-600 hover:bg-blue-700 text-white text-xs py-2 rounded-lg font-semibold">View 5-Day History →</button>' +
+      '</div></div></div>';
+  }).join('');
 }
+
 function downloadDeanReport(){
   let csv = 'Teacher,Department,Subject,Status,Classes Marked,Total Classes\n';
   TEACHERS.forEach(t => {
@@ -1789,285 +1930,6 @@ document.addEventListener('visibilitychange', function(){
     if (!document.getElementById('welcomeScreen').classList.contains('hidden')) renderWelcomeData();
   }
 });
-
-window.addEventListener('DOMContentLoaded', function(){
-  setTimeout(() => { loadAIModel(); }, 2000);
-
-  renderTeacherList();
-  const ps = document.getElementById('presentStudents');
-  if (ps) ps.addEventListener('input', updateAbsentInfo);
-  const tsField = document.getElementById('totalStudents');
-  if (tsField) tsField.addEventListener('input', updateAbsentInfo);
-
-  const s = loadSession();
-  if (!s) { window.location.href = 'start.html'; return; }
-
-  let u = null;
-  if (s.role === 'teacher') u = TEACHERS.find(t => t.id === s.id);
-  else if (s.role === 'hod') u = HODS.find(h => h.id === s.id);
-  else if (s.role === 'dean') u = DEANS.find(d => d.id === s.id);
-
-  if (!u) { window.location.href = 'start.html'; return; }
-
-  currentUser = Object.assign({ role: s.role }, u);
-  document.getElementById('mainApp').classList.remove('hidden');
-  const lbl = { 'teacher':'👨‍🏫', 'hod':'👔', 'dean':'🎯' }[s.role];
-  document.getElementById('loggedInUser').textContent = lbl + ' ' + u.name;
-  document.getElementById('welcomeName').textContent = u.name;
-  backToHome();
-});
-</script>
-<!-- ================= THEME TOGGLE ================= -->
-<button id="themeToggle" title="Toggle Theme" 
-  style="position:fixed;top:10px;right:10px;z-index:9999;width:44px;height:44px;border-radius:50%;
-  border:2px solid rgba(255,255,255,.5);background:linear-gradient(135deg,#3b82f6,#1e40af);
-  color:#fff;font-size:1.25rem;cursor:pointer;box-shadow:0 6px 20px rgba(37,99,235,.4);
-  display:grid;place-items:center;transition:transform .2s ease;">
-  <span id="themeIcon">🌙</span>
-</button>
-
-<style id="themeStyles">
-  #themeToggle:hover { transform: scale(1.1) !important; }
-  #themeToggle:active { transform: scale(.93) !important; }
-
-  html[data-theme="dark"] body,
-  html[data-theme="dark"] {
-    background: linear-gradient(135deg,#081227 0%,#132a54 45%,#081227 100%) !important;
-    background-attachment: fixed !important;
-    color: #eaf1ff !important;
-  }
-
-  html[data-theme="dark"] .bg-white { 
-    background: rgba(20,32,60,.85) !important; 
-    color: #eaf1ff !important; 
-    border-color: rgba(255,255,255,.1) !important;
-  }
-  html[data-theme="dark"] .bg-slate-50 { background: rgba(255,255,255,.045) !important; color: #cbd5e1 !important; }
-  html[data-theme="dark"] .bg-slate-100 { background: rgba(255,255,255,.07) !important; color: #eaf1ff !important; border-color: rgba(255,255,255,.1) !important; }
-  html[data-theme="dark"] .bg-slate-200 { background: rgba(255,255,255,.11) !important; color: #eaf1ff !important; }
-  html[data-theme="dark"] .bg-slate-300 { background: rgba(255,255,255,.15) !important; color: #eaf1ff !important; }
-  html[data-theme="dark"] .bg-slate-600,
-  html[data-theme="dark"] .bg-slate-700 { background: rgba(255,255,255,.2) !important; color: #eaf1ff !important; }
-
-  html[data-theme="dark"] .text-slate-800 { color: #eaf1ff !important; }
-  html[data-theme="dark"] .text-slate-700 { color: #cbd5e1 !important; }
-  html[data-theme="dark"] .text-slate-600 { color: #94a3b8 !important; }
-  html[data-theme="dark"] .text-slate-500 { color: #7f93b3 !important; }
-  html[data-theme="dark"] .text-slate-400 { color: #64748b !important; }
-
-  html[data-theme="dark"] .border-slate-200 { border-color: rgba(255,255,255,.12) !important; }
-  html[data-theme="dark"] .border-slate-300 { border-color: rgba(255,255,255,.15) !important; }
-  html[data-theme="dark"] .border-slate-400 { border-color: rgba(255,255,255,.2) !important; }
-
-  html[data-theme="dark"] .bg-white.shadow-lg,
-  html[data-theme="dark"] .bg-white.shadow-md,
-  html[data-theme="dark"] .bg-white.sticky {
-    background: rgba(8,18,39,.85) !important;
-    backdrop-filter: blur(12px);
-    border-bottom-color: rgba(255,255,255,.1) !important;
-  }
-
-  html[data-theme="dark"] input,
-  html[data-theme="dark"] select,
-  html[data-theme="dark"] textarea {
-    background: rgba(0,0,0,.3) !important;
-    border-color: rgba(255,255,255,.18) !important;
-    color: #eaf1ff !important;
-  }
-  html[data-theme="dark"] input::placeholder { color: #7f93b3 !important; }
-
-  html[data-theme="dark"] .nav-btn.bg-blue-100 { background: rgba(59,130,246,.2) !important; color: #bfdbfe !important; border-color: rgba(59,130,246,.4) !important; }
-  html[data-theme="dark"] .nav-btn.bg-green-100 { background: rgba(16,185,129,.2) !important; color: #a7f3d0 !important; border-color: rgba(16,185,129,.4) !important; }
-  html[data-theme="dark"] .nav-btn.bg-purple-100 { background: rgba(139,92,246,.2) !important; color: #e9d5ff !important; border-color: rgba(139,92,246,.4) !important; }
-  html[data-theme="dark"] .nav-btn.bg-slate-100 { background: rgba(255,255,255,.07) !important; color: #eaf1ff !important; border-color: rgba(255,255,255,.12) !important; }
-
-  html[data-theme="dark"] header { background: rgba(8,18,39,.75) !important; border-bottom-color: rgba(255,255,255,.1) !important; }
-  html[data-theme="dark"] .head-text h1 { 
-    background: linear-gradient(90deg,#fff,#f7c948) !important; 
-    -webkit-background-clip: text !important; background-clip: text !important; 
-    -webkit-text-fill-color: transparent !important; 
-  }
-  html[data-theme="dark"] .head-text p { color: #9fb3d1 !important; }
-  html[data-theme="dark"] .page-title { color: #eaf1ff !important; }
-  html[data-theme="dark"] .page-sub { color: #9fb3d1 !important; }
-  html[data-theme="dark"] .card { 
-    background: linear-gradient(145deg, rgba(255,255,255,.07), rgba(255,255,255,.03)) !important; 
-    border-color: rgba(255,255,255,.13) !important; 
-    color: #eaf1ff !important;
-  }
-  html[data-theme="dark"] .card:hover { border-color: rgba(247,201,72,.6) !important; }
-  html[data-theme="dark"] .card-info .name { color: #eaf1ff !important; }
-  html[data-theme="dark"] .card-info .cls { 
-    background: rgba(120,170,255,.16) !important; 
-    border-color: rgba(120,170,255,.3) !important; 
-    color: #bcd4ff !important; 
-  }
-  html[data-theme="dark"] .hint { 
-    background: rgba(247,201,72,.08) !important; 
-    border-color: rgba(247,201,72,.25) !important; 
-    color: #cbd5e1 !important; 
-  }
-  html[data-theme="dark"] .hint b { color: #f7c948 !important; }
-  html[data-theme="dark"] .pw-card { 
-    background: #132a54 !important; 
-    border-color: rgba(255,255,255,.14) !important; 
-    color: #eaf1ff !important; 
-  }
-  html[data-theme="dark"] .pw-name { color: #eaf1ff !important; }
-  html[data-theme="dark"] .pw-badge { 
-    background: rgba(120,170,255,.16) !important; 
-    border-color: rgba(120,170,255,.3) !important; 
-    color: #bcd4ff !important; 
-  }
-  html[data-theme="dark"] .pw-divider { background: linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent) !important; }
-  html[data-theme="dark"] .pw-field input { 
-    background: rgba(0,0,0,.3) !important; 
-    border-color: rgba(255,255,255,.18) !important; 
-    color: #fff !important; 
-  }
-  html[data-theme="dark"] .pw-field input::placeholder { color: #7f93b3 !important; }
-  html[data-theme="dark"] .pw-back { color: #9fb3d1 !important; }
-  html[data-theme="dark"] .pw-hint { color: #7f93b3 !important; }
-
-  html[data-theme="dark"] #historyModal .bg-white,
-  html[data-theme="dark"] #photoModal .bg-white,
-  html[data-theme="dark"] #selfieModal .bg-white {
-    background: #0f1f3d !important;
-    color: #eaf1ff !important;
-    border-color: rgba(255,255,255,.15) !important;
-  }
-
-  html[data-theme="dark"] ::-webkit-scrollbar-track { background: rgba(255,255,255,.04) !important; }
-  html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: rgba(247,201,72,.3) !important; }
-</style>
-
-<script>
-  (function(){
-    var saved = localStorage.getItem('app_theme') || 'light';
-    document.documentElement.setAttribute('data-theme', saved);
-
-    function updateIcon(){
-      var t = localStorage.getItem('app_theme') || 'light';
-      var icon = document.getElementById('themeIcon');
-      if (icon) icon.textContent = (t === 'dark') ? '☀️' : '🌙';
-    }
-
-    document.addEventListener('DOMContentLoaded', function(){
-      updateIcon();
-      var btn = document.getElementById('themeToggle');
-      if (btn) {
-        btn.addEventListener('click', function(){
-          var cur = localStorage.getItem('app_theme') || 'light';
-          var next = (cur === 'dark') ? 'light' : 'dark';
-          localStorage.setItem('app_theme', next);
-          document.documentElement.setAttribute('data-theme', next);
-          updateIcon();
-        });
-      }
-    });
-  })();
-</script>
-<!-- ================= EDUTRACK AI CHATBOT JS ================= -->
-<script>
-(function(){
-  const btn = document.getElementById('eduChatBtn');
-  const box = document.getElementById('eduChatBox');
-  const msgs = document.getElementById('eduChatMessages');
-  const input = document.getElementById('eduChatInput');
-  const send = document.getElementById('eduChatSend');
-
-  if (!btn || !box) return;
-
-  btn.addEventListener('click', function(){
-    box.style.display = (box.style.display === 'block') ? 'none' : 'block';
-    if (box.style.display === 'block' && msgs.children.length === 0) {
-      botSay("👋 Hi! I'm EduTrack AI. Ask me about attendance, teachers, students, timetables, or reports.");
-    }
-  });
-
-  function botSay(text){
-    const d = document.createElement('div');
-    d.className = 'edu-msg edu-bot';
-    d.innerHTML = text;
-    msgs.appendChild(d);
-    msgs.scrollTop = msgs.scrollHeight;
-  }
-  function userSay(text){
-    const d = document.createElement('div');
-    d.className = 'edu-msg edu-user';
-    d.textContent = text;
-    msgs.appendChild(d);
-    msgs.scrollTop = msgs.scrollHeight;
-  }
-
-  function reply(q){
-    q = q.toLowerCase().trim();
-
-    if (q.match(/hi|hello|hey|namaste/)) {
-      return "👋 Hello! How can I help you today?<br>Try: <b>attendance</b>, <b>teachers</b>, <b>reports</b>, <b>timetable</b>";
-    }
-    if (q.match(/attendance|present|absent/)) {
-      if (typeof TEACHERS !== 'undefined' && typeof getTeacherStatusToday === 'function') {
-        let full=0, partial=0, absent=0;
-        TEACHERS.forEach(t => {
-          const s = getTeacherStatusToday(t.id);
-          if (s.status === 'full') full++;
-          else if (s.status === 'partial') partial++;
-          else if (s.status === 'absent') absent++;
-        });
-        return "📊 <b>Today's Attendance:</b><br>✅ Fully marked: <b>"+full+"</b><br>⚠️ Partial: <b>"+partial+"</b><br>❌ Not marked: <b>"+absent+"</b>";
-      }
-      return "Attendance info abhi load ho rahi hai. Thodi der baad try karo.";
-    }
-    if (q.match(/teacher|faculty/)) {
-      if (typeof TEACHERS !== 'undefined') {
-        return "👨‍🏫 Total <b>"+TEACHERS.length+"</b> teachers in CSE department.<br>Click the <b>Teachers</b> button in navbar to see the list.";
-      }
-      return "Teachers list navbar se dekh sakte ho.";
-    }
-    if (q.match(/student|roll/)) {
-      if (typeof DEPT_TOTAL_STUDENTS !== 'undefined') {
-        return "👥 Total <b>"+DEPT_TOTAL_STUDENTS+"</b> students in the CSE department.";
-      }
-      return "Student data class-wise dekh sakte ho.";
-    }
-    if (q.match(/timetable|schedule|class/)) {
-      return "📅 Aap <b>Teacher Dashboard</b> mein jaake <b>View My Full Timetable</b> button se apna timetable dekh sakte ho.";
-    }
-    if (q.match(/report|csv|download/)) {
-      return "📥 Dean dashboard se <b>Download Report</b> button se CSV report download kar sakte ho.";
-    }
-    if (q.match(/hod|dean|admin/)) {
-      return "👔 <b>HOD</b> department-level reports dekh sakta hai.<br>🎯 <b>Dean</b> saare teachers ka status + CSV download kar sakta hai.";
-    }
-    if (q.match(/selfie|camera|photo|ai/)) {
-      return "📸 Class card pe <b>Selfie + Mark</b> button dabao.<br>📷 <b>🔄 button</b> se front/back camera switch kar sakte ho.<br>🤖 AI persons detect karke count bata dega.";
-    }
-    if (q.match(/password|login/)) {
-      return "🔑 Demo password sabke liye: <b>123</b>";
-    }
-    if (q.match(/help|what can you do|kya kar sakta/)) {
-      return "🤖 Main in cheezon mein help kar sakta hun:<br>• Attendance status<br>• Teachers list<br>• Student counts<br>• Timetable<br>• Reports & CSV<br>• AI camera info";
-    }
-    if (q.match(/thank|thanks|dhanyawad/)) {
-      return "🙏 You're welcome! Kuch aur poochna ho toh batao.";
-    }
-    return "🤔 Samajh nahi aaya. Try: <b>attendance</b>, <b>teachers</b>, <b>students</b>, <b>timetable</b>, <b>report</b>, <b>help</b>";
-  }
-
-  function handleSend(){
-    const q = input.value.trim();
-    if (!q) return;
-    userSay(q);
-    input.value = '';
-    setTimeout(() => botSay(reply(q)), 400);
-  }
-
-  send.addEventListener('click', handleSend);
-  input.addEventListener('keypress', function(e){
-    if (e.key === 'Enter') handleSend();
-  });
-})();
 </script>
 </body>
 </html>
